@@ -70,8 +70,9 @@ at::Tensor RunQbmmSwiglu(const at::Tensor &x1, const at::Tensor &x2, const at::T
     TORCH_CHECK(m > 0 && k > 0, "M and K must be positive");
     TORCH_CHECK(n > 0 && n % 2 == 0, "SwiGLU requires positive even N");
     TORCH_CHECK(!bias.has_value() || (bias->dim() == 1 && bias->numel() == n), "bias must have shape [N]");
-    if (transpose_x2 && at_npu::native::get_npu_format(x2) == ACL_FORMAT_FRACTAL_NZ) {
-        TORCH_CHECK((n / 2) % 16 == 0, "NZ weights require N/2 aligned to 16");
+    if (at_npu::native::get_npu_format(x2) == ACL_FORMAT_FRACTAL_NZ) {
+        TORCH_CHECK((n / 2) % (transpose_x2 ? 16 : 32) == 0,
+            "NZ weights require N/2 aligned to 16 when transposed, otherwise 32");
     }
     TORCH_CHECK(scale.dim() == 1 && scale.numel() == n, "scale must have shape [N]");
     TORCH_CHECK(pertoken_scale->dim() == 1 && pertoken_scale->numel() == m, "pertoken_scale must have shape [M]");

@@ -1501,7 +1501,7 @@ static ge::graphStatus EagleQuantBatchMatmulSwigluTilingFunc(gert::TilingContext
     if (ge::GetPrimaryFormat(weight->GetStorageFormat()) == ge::FORMAT_FRACTAL_NZ) {
         const auto *attrs = context->GetAttrs();
         const auto *transB = attrs == nullptr ? nullptr : attrs->GetAttrPointer<bool>(TRANSPOSE_X2_ATTR_INDEX);
-        if (transB == nullptr || !*transB) {
+        if (transB == nullptr || (!*transB && biasDesc == nullptr)) {
             static constexpr char guidance[] =
                 "FRACTAL_NZ x2 requires transpose_x2=true. For efficient NZ weight access, pack the INT8 ND weight "
                 "W[...,K,N] once at model load on the target NPU with "

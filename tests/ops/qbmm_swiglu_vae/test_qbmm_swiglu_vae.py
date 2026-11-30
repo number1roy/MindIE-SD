@@ -20,7 +20,7 @@ def device():
     return initialize(int(os.environ.get("MINDIE_TEST_DEVICE_ID", "0")))
 
 
-@pytest.mark.parametrize("shape", [(1, 33, 64), (23, 33, 96), (129, 128, 4096), (1797, 2048, 16384)])
+@pytest.mark.parametrize("shape", [(1, 33, 64), (23, 33, 128), (129, 128, 4096), (1797, 2048, 16384)])
 @pytest.mark.parametrize("weight_format", ["ND", "NZ"])
 def test_vae_bias_and_fp16_rounding(shape, weight_format, device):
     torch, torch_npu = device
@@ -31,15 +31,14 @@ def test_vae_bias_and_fp16_rounding(shape, weight_format, device):
     scale = torch.linspace(0.0001, 0.0009, n).npu()
     bias = torch.randn(n, generator=generator).npu()
     quantized, token = torch_npu.npu_dynamic_quant(x)
-    if weight_format == "NZ":
-        weight = torch_npu.npu_format_cast(weight, 29)
     projected = torch_npu.npu_quant_matmul(
         quantized, weight.T, scale, pertoken_scale=token, bias=bias, output_dtype=torch.float16
     )
+    weight = torch_npu.npu_format_cast(weight.T.contiguous(), 29) if weight_format == "NZ" else weight.T.contiguous()
     expected = torch_npu.npu_swiglu(projected, dim=-1)
     for _ in range(3):
         actual = torch.ops.mindiesd.eagle_quant_batch_matmul_swiglu_vae(
-            quantized, weight, scale, bias=bias, pertoken_scale=token, transpose_x2=True
+            quantized, weight, scale, bias=bias, pertoken_scale=token, transpose_x2=False
         )
         torch.npu.synchronize()
         assert actual.shape == (m, n // 2)
